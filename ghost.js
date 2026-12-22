@@ -51,7 +51,7 @@ function buildField(canvas, lines, fontSpec) {
       });
     }
   }
-  return { canvas, ctx: canvas.getContext('2d'), dots, W, H, dpr, size: Math.max(1.4, gap * 0.19) };
+  return { canvas, ctx: canvas.getContext('2d'), dots, W, H, dpr, dt: 0, size: Math.max(1.4, gap * 0.19) };
 }
 
 function drawField(f, t) {
