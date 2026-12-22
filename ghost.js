@@ -59,16 +59,15 @@ function drawField(f, t) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#e8e8e6';
-  const speed = 26; // px per second
+  // Opposing oscillation: glyph dots and field dots swing against each
+  // other, so the pattern never dissolves the way straight drift does.
+  const amp = 7, w = 2.4; // px, rad/s
+  const ph = frozen ? 0 : t / 1000 * w;
   for (const d of dots) {
-    if (!frozen) {
-      d.y += (d.g ? -speed : speed) * f.dt;
-      if (d.y < -3) d.y += H + 6;
-      if (d.y > H + 3) d.y -= H + 6;
-    }
+    const yo = Math.sin(ph + (d.g ? 0 : Math.PI)) * amp;
     const jx = Math.sin(t / 340 + d.j) * 0.7;
     ctx.beginPath();
-    ctx.arc(d.x + jx, d.y, f.size, 0, 6.2832);
+    ctx.arc(d.x + jx, d.y + yo, f.size, 0, 6.2832);
     ctx.fill();
   }
 }
