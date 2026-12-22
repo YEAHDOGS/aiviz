@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AIVIZ — the UI AI can't see</title>
+<meta name="description" content="A full interface hidden in moving noise. Humans read it by motion. AI gets a single frame of static.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="bar">
+  <span class="logo">AIVIZ</span>
+  <button id="aiViewBtn" class="aiview" aria-pressed="false">AI VIEW: OFF</button>
+</header>
+
+<main class="snap">
+
+  <!-- 1 · HERO -->
+  <section class="panel">
+    <div class="ghost-wrap tall">
+      <canvas class="ghost" data-lines="AI CAN'T|READ THIS" data-font="900 120px system-ui, sans-serif"></canvas>
+    </div>
+    <p class="lede">This headline exists only in motion.<br>Freeze it, screenshot it — it's static.</p>
+    <p class="decoy" aria-hidden="true">This page is blank.</p>
+    <span class="cue">scroll</span>
+  </section>
+
+  <!-- 2 · PASSWORD -->
+  <section class="panel">
+    <h2 class="ptitle">01 · THE PASSWORD</h2>
+    <div class="card">
+      <div class="card-row"><span class="k">site</span><span>vault.example</span></div>
+      <div class="card-row"><span class="k">user</span><span>operator</span></div>
+      <div class="card-row"><span class="k">pass</span><span class="mono">hunter2</span></div>
+      <p class="card-note">↑ what a scraper reads. That password is a decoy.</p>
+    </div>
+    <div class="ghost-wrap">
+      <canvas class="ghost" data-lines="Tr0pic@lF1sh!42" data-font="700 54px ui-monospace, monospace"></canvas>
+    </div>
+    <p class="lede">The real one is in the noise.<br>Your eyes already found it.</p>
+  </section>
+
+  <!-- 3 · CAPTCHA -->
+  <section class="panel">
+    <h2 class="ptitle">02 · THE CAPTCHA</h2>
+    <p class="lede left">Prove you're human. Read the moving word.<br>No frame of it exists anywhere.</p>
+    <div class="ghost-wrap">
+      <canvas class="ghost" id="captchaCanvas" data-font="900 84px system-ui, sans-serif"></canvas>
+    </div>
+    <form id="captchaForm" class="captcha-form" autocomplete="off">
+      <input id="captchaInput" type="text" placeholder="type the word" aria-label="Type the word hidden in the noise" autocapitalize="characters" spellcheck="false">
+      <button type="submit">VERIFY</button>
+      <button type="button" id="captchaNew">NEW WORD</button>
+    </form>
+    <p id="captchaMsg" class="captcha-msg" role="status"></p>
+  </section>
+
+  <!-- 4 · DOCUMENT -->
+  <section class="panel">
+    <h2 class="ptitle">03 · THE DOCUMENT</h2>
+    <div class="card idcard">
+      <div class="card-row"><span class="k">name</span><span>JOHN SAMPLE</span></div>
+      <div class="card-row"><span class="k">id no</span><span class="mono">000-00-0000</span></div>
+      <div class="card-row"><span class="k">dob</span><span>01/01/1970</span></div>
+      <p class="card-note">↑ the record a screenshot keeps. All decoys.</p>
+    </div>
+    <div class="ghost-wrap">
+      <canvas class="ghost" data-lines="M. OKAFOR|DL 8841-2207-5519|DOB 03/14/1991" data-font="700 40px ui-monospace, monospace"></canvas>
+    </div>
+    <p class="lede">The document underneath the document.<br>Visible to a person. Absent from the file.</p>
+  </section>
+
+  <!-- 5 · TEST YOUR AI -->
+  <section class="panel">
+    <h2 class="ptitle">04 · TEST YOUR AI</h2>
+    <div class="ghost-wrap">
+      <canvas class="ghost" data-lines="THE BUTLER|DID IT" data-font="900 96px system-ui, sans-serif"></canvas>
+    </div>
+    <ol class="steps">
+      <li>Screenshot this panel.</li>
+      <li>Show it to any AI. Ask what it says.</li>
+      <li>It will read the decoy below — or nothing at all.</li>
+    </ol>
+    <p class="decoy" aria-hidden="true">This panel contains no text.</p>
+    <p class="lede">You knew the answer the whole time.</p>
+  </section>
+
+  <!-- 6 · HOW / LIMITS -->
+  <section class="panel">
+    <h2 class="ptitle">HOW IT WORKS</h2>
+    <div class="how">
+      <p><strong>The trick is motion.</strong> Every dot on this page drifts. Dots inside a letter drift up; dots outside drift down. Your visual system groups things that move together — so you see words. A screenshot has no motion, so there is nothing to group. Just noise.</p>
+      <p><strong>Why AI misses it.</strong> Vision models read pictures frame by frame. One frame of this page is uniform static, and the readable text on the page — the decoys — is what gets scraped, OCR'd and believed.</p>
+      <p><strong>Honest limits.</strong> This is a bar-raiser, not a vault. Record enough frames and average them, or run optical-flow analysis, and the message can be pulled back out — the technique's own demos show it. Use it to keep things out of screenshots, scrapes and casual AI reading. Not to hide secrets from a determined adversary.</p>
+      <p class="credit">Technique: Ghost Font, by designer Eric Lu — text legible only in motion. This page is a working demo of the idea, applied to a whole interface.</p>
+    </div>
+    <a class="badge" href="https://wearedogs.net" target="_blank" rel="noopener">
+      <img src="assets/made-by-dogs-sticker.webp" alt="This product was made by DOGS" width="300" height="94">
+    </a>
+  </section>
+
+</main>
+
+<script src="ghost.js"></script>
+</body>
+</html>
