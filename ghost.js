@@ -85,9 +85,12 @@ function drawField(f, t) {
   for (const d of dots) {
     if (!frozen) {
       d.y += (d.g ? -speed : speed) * f.dt;
-      // Crossed into the other region (or off-canvas): respawn inside
+      // Crossed into the other region or off the canvas: respawn inside
       // its own region at a uniform-random point. Density never moves.
-      if (insideGlyph(f, d.x, d.y) !== d.g) {
+      // (The bounds check matters: out-of-bounds reads as "outside",
+      // which equals a field dot's own region — without it, field dots
+      // drain off the bottom edge and never come back.)
+      if (d.y < -3 || d.y > H + 3 || insideGlyph(f, d.x, d.y) !== d.g) {
         const p = f.pick(d.g ? f.inPts : f.outPts);
         d.x = p.x; d.y = p.y;
       }
