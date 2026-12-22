@@ -1,15 +1,17 @@
 'use strict';
 /*
- * Ghost field engine — two-population kinematogram.
+ * Ghost field engine — class-identity kinematogram (the original
+ * Ghost Font construction).
  *
- * Glyph dots live only inside the glyph and flow up. Field dots live
- * only outside it and flow down. A dot that crosses the boundary
- * respawns at a fresh uniform-random point inside its own region.
- * Both populations are kept at the SAME density, so at every instant
- * the full field is one uniform random dot distribution — a single
- * frame (screenshot, AI vision input) contains zero information about
- * the text. The text exists only in the opposing motion, which human
- * vision groups and reads.
+ * Every dot has a permanent class. Glyph-class dots are BORN inside
+ * the glyph and stream UP across the whole field; field-class dots
+ * are born outside it and stream DOWN. Both classes wrap at the
+ * canvas edges, and each dot respawns in its home region when its
+ * lifetime ends. Because both classes are present at the same
+ * density everywhere, a single frame is uniform noise — the text
+ * exists only in which dots are moving which way, and human vision
+ * reads the flow. Dots are never teleported at the glyph boundary:
+ * long coherent streaks are what the eye locks onto.
  */
 
 const FIELDS = [];
@@ -22,7 +24,7 @@ function buildField(canvas, lines, fontSpec) {
   if (!W || !H) return null;
   canvas.width = W * dpr; canvas.height = H * dpr;
 
-  // --- text mask ---
+  // --- text mask (home regions + seeding) ---
   const mask = document.createElement('canvas');
   mask.width = W; mask.height = H;
   const m = mask.getContext('2d', { willReadFrequently: true });
@@ -42,7 +44,7 @@ function buildField(canvas, lines, fontSpec) {
   lines.forEach((l, i) => m.fillText(l, W / 2, y0 + i * lh));
   const px = m.getImageData(0, 0, W, H).data;
 
-  // --- region point pools (subsampled pixel coords, per region) ---
+  // --- region point pools ---
   const inPts = [], outPts = [];
   const step = 2;
   for (let y = 0; y < H; y += step) {
@@ -52,52 +54,44 @@ function buildField(canvas, lines, fontSpec) {
   }
   if (!inPts.length || !outPts.length) return null;
 
-  const gap = W < 480 ? 6 : 7;
-  const density = 1 / (gap * gap);           // dots per px², both regions
-  const total = Math.round(W * H * density);
+  const gap = W < 480 ? 5.5 : 6.5;
+  const total = Math.round((W * H) / (gap * gap));
   const inCount = Math.round(total * inPts.length / (inPts.length + outPts.length));
   const pick = pts => {
     const p = pts[(Math.random() * pts.length) | 0];
     return { x: p[0] + Math.random() * step, y: p[1] + Math.random() * step };
   };
+  const mk = g => ({ ...pick(g ? inPts : outPts), g, life: 1.6 + Math.random() * 1.6 });
   const dots = [];
-  for (let i = 0; i < inCount; i++) dots.push({ ...pick(inPts), g: true, j: Math.random() * 6.2832 });
-  for (let i = inCount; i < total; i++) dots.push({ ...pick(outPts), g: false, j: Math.random() * 6.2832 });
+  for (let i = 0; i < inCount; i++) dots.push(mk(true));
+  for (let i = inCount; i < total; i++) dots.push(mk(false));
 
   return {
-    canvas, ctx: canvas.getContext('2d'), dots, px, inPts, outPts, pick,
-    W, H, dpr, dt: 0, size: Math.max(1.4, gap * 0.19)
+    canvas, ctx: canvas.getContext('2d'), dots, inPts, outPts, pick,
+    W, H, dpr, dt: 0, size: Math.max(1.5, gap * 0.24)
   };
 }
 
-function insideGlyph(f, x, y) {
-  const xi = x | 0, yi = y | 0;
-  if (xi < 0 || yi < 0 || xi >= f.W || yi >= f.H) return false;
-  return f.px[(yi * f.W + xi) * 4] > 110;
-}
-
-function drawField(f, t) {
+function drawField(f) {
   const { ctx, dots, W, H, dpr } = f;
-  const speed = 36; // px per second
+  const speed = 72; // px per second — fast enough for the eye to group the flow
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#e8e8e6';
   for (const d of dots) {
     if (!frozen) {
       d.y += (d.g ? -speed : speed) * f.dt;
-      // Crossed into the other region or off the canvas: respawn inside
-      // its own region at a uniform-random point. Density never moves.
-      // (The bounds check matters: out-of-bounds reads as "outside",
-      // which equals a field dot's own region — without it, field dots
-      // drain off the bottom edge and never come back.)
-      if (d.y < -3 || d.y > H + 3 || insideGlyph(f, d.x, d.y) !== d.g) {
+      if (d.y < -3) d.y += H + 6;
+      if (d.y > H + 3) d.y -= H + 6;
+      d.life -= f.dt;
+      if (d.life <= 0) { // respawn at home; class and density never change
         const p = f.pick(d.g ? f.inPts : f.outPts);
         d.x = p.x; d.y = p.y;
+        d.life = 1.6 + Math.random() * 1.6;
       }
     }
-    const jx = Math.sin(t / 340 + d.j) * 0.7;
     ctx.beginPath();
-    ctx.arc(d.x + jx, d.y, f.size, 0, 6.2832);
+    ctx.arc(d.x, d.y, f.size, 0, 6.2832);
     ctx.fill();
   }
 }
@@ -105,7 +99,7 @@ function drawField(f, t) {
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  for (const f of FIELDS) { f.dt = dt; drawField(f, now); }
+  for (const f of FIELDS) { f.dt = dt; drawField(f); }
   requestAnimationFrame(loop);
 }
 
@@ -116,7 +110,7 @@ function initField(canvas, lines) {
     if (!f) return;
     const i = FIELDS.findIndex(o => o.canvas === canvas);
     if (i >= 0) FIELDS[i] = f; else FIELDS.push(f);
-    drawField(f, performance.now());
+    drawField(f);
   };
   rebuild();
   new ResizeObserver(() => rebuild()).observe(canvas.parentElement);
