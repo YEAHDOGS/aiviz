@@ -1,9 +1,15 @@
 'use strict';
 /*
- * Ghost field engine.
- * A full field of identical dots. Dots inside a glyph drift up, dots outside
- * drift down. Uniform distribution is preserved, so any single frame is
- * indistinguishable from static. Humans group by common motion and read.
+ * Ghost field engine — two-population kinematogram.
+ *
+ * Glyph dots live only inside the glyph and flow up. Field dots live
+ * only outside it and flow down. A dot that crosses the boundary
+ * respawns at a fresh uniform-random point inside its own region.
+ * Both populations are kept at the SAME density, so at every instant
+ * the full field is one uniform random dot distribution — a single
+ * frame (screenshot, AI vision input) contains zero information about
+ * the text. The text exists only in the opposing motion, which human
+ * vision groups and reads.
  */
 
 const FIELDS = [];
@@ -23,7 +29,6 @@ function buildField(canvas, lines, fontSpec) {
   m.fillStyle = '#000'; m.fillRect(0, 0, W, H);
   m.fillStyle = '#fff'; m.textAlign = 'center'; m.textBaseline = 'middle';
 
-  // Fit font size down until the widest line fits.
   const base = parseInt((fontSpec.match(/(\d+)px/) || [0, 64])[1], 10);
   let size = base;
   m.font = fontSpec.replace(/\d+px/, size + 'px');
@@ -37,37 +42,59 @@ function buildField(canvas, lines, fontSpec) {
   lines.forEach((l, i) => m.fillText(l, W / 2, y0 + i * lh));
   const px = m.getImageData(0, 0, W, H).data;
 
-  // --- dot field ---
-  const gap = W < 480 ? 6 : 7;
-  const dots = [];
-  for (let y = gap / 2; y < H; y += gap) {
-    for (let x = gap / 2; x < W; x += gap) {
-      const inside = px[(((y | 0) * W) + (x | 0)) * 4] > 110;
-      dots.push({
-        x: x + (Math.random() - .5) * 2,
-        y: y + (Math.random() - .5) * 2,
-        g: inside,
-        j: Math.random() * Math.PI * 2
-      });
+  // --- region point pools (subsampled pixel coords, per region) ---
+  const inPts = [], outPts = [];
+  const step = 2;
+  for (let y = 0; y < H; y += step) {
+    for (let x = 0; x < W; x += step) {
+      (px[(y * W + x) * 4] > 110 ? inPts : outPts).push([x, y]);
     }
   }
-  return { canvas, ctx: canvas.getContext('2d'), dots, W, H, dpr, dt: 0, size: Math.max(1.4, gap * 0.19) };
+  if (!inPts.length || !outPts.length) return null;
+
+  const gap = W < 480 ? 6 : 7;
+  const density = 1 / (gap * gap);           // dots per px², both regions
+  const total = Math.round(W * H * density);
+  const inCount = Math.round(total * inPts.length / (inPts.length + outPts.length));
+  const pick = pts => {
+    const p = pts[(Math.random() * pts.length) | 0];
+    return { x: p[0] + Math.random() * step, y: p[1] + Math.random() * step };
+  };
+  const dots = [];
+  for (let i = 0; i < inCount; i++) dots.push({ ...pick(inPts), g: true, j: Math.random() * 6.2832 });
+  for (let i = inCount; i < total; i++) dots.push({ ...pick(outPts), g: false, j: Math.random() * 6.2832 });
+
+  return {
+    canvas, ctx: canvas.getContext('2d'), dots, px, inPts, outPts, pick,
+    W, H, dpr, dt: 0, size: Math.max(1.4, gap * 0.19)
+  };
+}
+
+function insideGlyph(f, x, y) {
+  const xi = x | 0, yi = y | 0;
+  if (xi < 0 || yi < 0 || xi >= f.W || yi >= f.H) return false;
+  return f.px[(yi * f.W + xi) * 4] > 110;
 }
 
 function drawField(f, t) {
   const { ctx, dots, W, H, dpr } = f;
+  const speed = 36; // px per second
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#e8e8e6';
-  // Opposing oscillation: glyph dots and field dots swing against each
-  // other, so the pattern never dissolves the way straight drift does.
-  const amp = 7, w = 2.4; // px, rad/s
-  const ph = frozen ? 0 : t / 1000 * w;
   for (const d of dots) {
-    const yo = Math.sin(ph + (d.g ? 0 : Math.PI)) * amp;
+    if (!frozen) {
+      d.y += (d.g ? -speed : speed) * f.dt;
+      // Crossed into the other region (or off-canvas): respawn inside
+      // its own region at a uniform-random point. Density never moves.
+      if (insideGlyph(f, d.x, d.y) !== d.g) {
+        const p = f.pick(d.g ? f.inPts : f.outPts);
+        d.x = p.x; d.y = p.y;
+      }
+    }
     const jx = Math.sin(t / 340 + d.j) * 0.7;
     ctx.beginPath();
-    ctx.arc(d.x + jx, d.y + yo, f.size, 0, 6.2832);
+    ctx.arc(d.x + jx, d.y, f.size, 0, 6.2832);
     ctx.fill();
   }
 }
@@ -124,7 +151,7 @@ document.getElementById('captchaForm').addEventListener('submit', e => {
   }
 });
 
-// --- AI view: freeze every field = the frame a screenshot (and an AI) gets ---
+// --- AI view: freeze every field = the single frame a screenshot gets ---
 const btn = document.getElementById('aiViewBtn');
 btn.addEventListener('click', () => {
   frozen = !frozen;
